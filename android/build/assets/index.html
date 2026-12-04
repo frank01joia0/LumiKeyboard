@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumiKeyboard</title>
+<style>
+  @font-face { font-family:Selawik; font-weight:300; src:url(fonts/selawkl.woff2) format("woff2"); }
+  @font-face { font-family:Selawik; font-weight:400; src:url(fonts/selawk.woff2) format("woff2"); }
+  @font-face { font-family:Selawik; font-weight:600; src:url(fonts/selawksb.woff2) format("woff2"); }
+  :root { --bg:#000; --fg:#fff; --dim:#8a8a8a; --accent:#1ba1e2; --key:#333; --fn:#222;
+          --light:Selawik,"Segoe UI Light",sans-serif; --regular:Selawik,"Segoe UI",sans-serif; }
+  * { -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:16px 0; background:#1c1c1f; font-family:var(--regular); color:var(--fg); }
+  .phone { width:360px; height:760px; border-radius:44px; border:10px solid #111; box-shadow:0 30px 80px #0008; background:var(--bg); display:flex; flex-direction:column; overflow:hidden; position:relative; flex:none; }
+
+  /* app de exemplo atrás do teclado: uma conversa no estilo do LumiLauncher */
+  .conv { flex:1; display:flex; flex-direction:column; padding:44px 18px 10px; min-height:0; }
+  .apptitle { font-size:13px; font-weight:600; letter-spacing:1px; text-transform:uppercase; }
+  .name { font-family:var(--light); font-weight:300; font-size:40px; letter-spacing:-1px; margin:6px 0 10px; }
+  .msgs { flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:8px; overflow:hidden; }
+  .b { max-width:80%; padding:8px 10px 6px; font-size:16px; background:var(--accent); align-self:flex-start; }
+  .b.me { align-self:flex-end; background:#333; }
+  .field { margin-top:10px; background:#fff; color:#000; border:2px solid var(--accent); font-size:17px; padding:8px 10px; min-height:42px; max-height:110px; overflow:hidden; line-height:1.3; overflow-wrap:anywhere; white-space:pre-wrap; display:flex; flex-direction:column; justify-content:flex-end; }
+  .field .ph { color:#888; }
+  .caret { display:inline-block; width:2px; height:1.1em; background:#000; vertical-align:text-bottom; margin-left:1px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* o teclado */
+  .kb { background:#171717; padding:0 3px 8px; position:relative; touch-action:none; }
+  .sug { height:40px; display:flex; align-items:center; gap:22px; padding:0 12px; overflow:hidden; white-space:nowrap; }
+  .sug span { font-family:var(--light); font-weight:300; font-size:21px; cursor:pointer; }
+  .sug span.hot { color:var(--accent); }
+  .sug span.undo { color:var(--dim); font-family:var(--regular); font-size:15px; }
+  .row { display:flex; gap:5px; margin-top:7px; }
+  .row.pad { padding:0 calc((100% - 45px) / 20); } /* fileira do meio recuada meia tecla, como no WP */
+  .k { flex:1; height:44px; background:var(--key); display:flex; align-items:center; justify-content:center;
+       font-family:var(--light); font-weight:300; font-size:24px; line-height:1; cursor:pointer; min-width:0; }
+  .k.fn { background:var(--fn); font-family:var(--regular); font-size:15px; }
+  .k.w15 { flex:1.5; } .k.space { flex:4; font-family:var(--regular); font-size:13px; color:var(--dim); }
+  .k.down, .k.on { background:var(--accent); color:var(--fg); }
+  .k.lock { background:var(--fg); color:#000; }
+  .k svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+  .pop { position:absolute; background:var(--accent); display:flex; align-items:center; justify-content:center; font-family:var(--light); font-weight:300; font-size:34px; pointer-events:none; }
+  .alts { position:absolute; display:flex; gap:3px; pointer-events:none; }
+  .alts span { width:36px; height:50px; background:var(--key); display:flex; align-items:center; justify-content:center; font-family:var(--light); font-weight:300; font-size:26px; }
+  .alts span.sel { background:var(--accent); }
+  .langpop { position:absolute; left:50%; top:-6px; transform:translate(-50%,-100%); background:var(--accent); padding:8px 16px; font-family:var(--light); font-weight:300; font-size:26px; pointer-events:none; }
+
+  /* emoji */
+  .emo { height:150px; overflow-y:auto; touch-action:pan-y; display:grid; grid-template-columns:repeat(8,1fr); align-content:start; margin-top:7px; scrollbar-width:none; }
+  .emo span { height:40px; display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer; }
+  .emo span:active { background:var(--accent); }
+  .emo .empty { grid-column:1/-1; height:auto; padding:40px 0; font-family:var(--light); font-size:18px; color:var(--dim); }
+  .tabs { flex:1; min-width:0; display:flex; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; gap:2px; }
+  .row .k.edge { flex:none; width:58px; }
+  .tabs span { flex:none; width:36px; display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; filter:grayscale(1) brightness(.8); }
+  .tabs span.sel { filter:none; box-shadow:inset 0 -3px var(--accent); }
+
+  /* ajustes do preview (no celular viram a tela de configurações) */
+  .opts { display:flex; flex-direction:column; gap:10px; align-items:center; max-width:380px; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .swatches i { width:22px; height:22px; cursor:pointer; outline-offset:2px; }
+  .swatches i.sel { outline:2px solid #fff; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .chips button { border:2px solid #444; background:none; color:var(--fg); font-family:var(--regular); font-size:14px; padding:6px 10px; cursor:pointer; }
+  .chips button.on { background:var(--accent); border-color:var(--accent); }
+  .note { color:var(--dim); font-size:13px; text-align:center; line-height:1.4; }
+  /* dentro do Android como teclado: só o teclado, de borda a borda */
+  body.ime { display:block; min-height:0; padding:0; background:#171717; overflow:hidden; }
+  body.ime .phone { width:100%; height:auto; border:0; border-radius:0; box-shadow:none; background:#171717; }
+  body.ime .conv, body.ime .opts, body.ime .setup { display:none; }
+  /* app de configuração: passos pra ativar em cima, o preview pra testar embaixo */
+  body.app { justify-content:flex-start; padding:20px 0 28px; background:#000; }
+  body.app .phone { width:100%; max-width:440px; height:620px; border:0; border-radius:0; box-shadow:none; }
+  .setup { display:none; width:100%; max-width:440px; box-sizing:border-box; padding:0 18px; }
+  body.app .setup { display:block; }
+  .setup h1 { font-family:var(--light); font-weight:300; font-size:44px; letter-spacing:-1px; margin:4px 0 12px; }
+  .setup button { display:block; width:100%; text-align:left; border:0; color:#fff; background:#222; font-family:var(--regular); font-size:17px; padding:14px; margin-bottom:6px; cursor:pointer; }
+  .setup button.todo { background:var(--accent); }
+  .setup button.done { color:var(--dim); }
+</style>
+</head>
+<body>
+<div class="setup"><h1>LumiKeyboard</h1><button id="st1"></button><button id="st2"></button></div>
+<div class="phone">
+  <div class="conv">
+    <div class="apptitle" data-s="app"></div>
+    <div class="name" data-s="who"></div>
+    <div class="msgs">
+      <div class="b" data-s="m1"></div>
+      <div class="b me" data-s="m2"></div>
+      <div class="b" data-s="m3"></div>
+    </div>
+    <div class="field" id="field"></div>
+  </div>
+  <div class="kb" id="kb">
+    <div class="sug" id="sug"></div>
+    <div id="rows"></div>
+  </div>
+</div>
+<div class="opts">
+  <div class="swatches" id="swatches"></div>
+  <div class="chips" id="langs"></div>
+  <div class="chips"><button id="ac" data-s="ac"></button></div>
+  <div class="note" data-s="note"></div>
+</div>
+<script src="data/emoji.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+// idioma da página de demonstração (?ui=pt ou ?ui=en; sem isso, o do navegador)
+const UI = (new URLSearchParams(location.search).get('ui') || navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+const S = {
+  pt: { app:'mensagens', who:'mãe', m1:'chegou bem?', m2:'cheguei sim', m3:'vem jantar domingo?', ac:'corretor automático', ph:'escreva uma mensagem', undo:'desfazer', st1:'1. ativar o LumiKeyboard', st2:'2. usar como teclado', st_ok:'✓ pronto: o LumiKeyboard é o teclado atual', emoji_empty:'os emojis que você usar aparecem aqui',
+        note:'segure uma letra pros acentos · deslize na barra de espaço pra trocar de idioma · ⌫ logo depois de uma correção desfaz · dois espaços viram ponto' },
+  en: { app:'messages', who:'mom', m1:'did you get home ok?', m2:'yes, just got in', m3:'dinner on sunday?', ac:'autocorrect', ph:'type a message', undo:'undo', st1:'1. turn on LumiKeyboard', st2:'2. switch to it', st_ok:'✓ done: LumiKeyboard is your keyboard', emoji_empty:'emoji you use show up here',
+        note:'hold a letter for accents · swipe the space bar to switch languages · ⌫ right after a correction undoes it · double space types a period' },
+}[UI];
+document.documentElement.lang = UI;
+// ponte do Android: Kb = este é o teclado de verdade; KbSetup = tela de configuração do app
+const IME = !!window.Kb, SETUP = !!window.KbSetup;
+if(IME) document.body.classList.add('ime');
+if(SETUP) document.body.classList.add('app');
+document.querySelectorAll('[data-s]').forEach(e => e.textContent = S[e.dataset.s]);
+const accents = ["#a4c400","#60a917","#008a00","#00aba9","#1ba1e2","#0050ef","#6a00ff","#aa00ff","#f472d0","#d80073","#a20025","#e51400","#fa6800","#f0a30a","#e3c800","#825a2c","#6d8764","#647687","#76608a","#87794e"];
+const store = { get(k,d){ try{ const v=localStorage.getItem('kb.'+k); return v==null?d:JSON.parse(v); }catch{ return d; } },
+                set(k,v){ try{ localStorage.setItem('kb.'+k, JSON.stringify(v)); }catch{} } };
+function setAccent(c){ document.documentElement.style.setProperty('--accent', c); store.set('accent', c); renderOpts(); }
+
+const ICON = {
+  shift:'<svg viewBox="0 0 24 24"><path d="M12 4 4 12h4.5v7h7v-7H20z"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z M12 9l5 6 M17 9l-5 6"/></svg>',
+  enter:'<svg viewBox="0 0 24 24"><path d="M19 6v6H6 M10 8l-4 4 4 4"/></svg>',
+  smile:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14q3.5 3.5 7 0 M9.5 10v.5 M14.5 10v.5"/></svg>',
+};
+// idiomas: nome na barra de espaço, letras do meio (o espanhol ganha o ñ) e o alfabeto que o corretor tenta
+const LANGS = {
+  pt: { name:'português', mid:"asdfghjkl", abc:"abcdefghijklmnopqrstuvwxyz" },
+  en: { name:'english',   mid:"asdfghjkl", abc:"abcdefghijklmnopqrstuvwxyz'" },
+  es: { name:'español',   mid:"asdfghjklñ", abc:"abcdefghijklmnñopqrstuvwxyz" },
+};
+const BOTTOM = ["☺", ",", "space", ".", "⏎"];
+const layout = () => page === 'sym'
+  ? [[..."1234567890"], [..."@#$%&*-+()"], ["=",'"',"'",":",";","!","?","/","⌫"], ["abc", ...BOTTOM]]
+  : [[..."qwertyuiop"], [...LANGS[lang].mid], ["⇧",..."zxcvbnm","⌫"], ["&123", ...BOTTOM]];
+const ALTS = { a:"áàâãä", e:"éêèë", i:"íîìï", o:"óôõòö", u:"úüùû", c:"ç", n:"ñ", ".":".,?!:;-…", "-":"–—_", "?":"¿", "!":"¡", "$":"€£¥¢", "'":"’" };
+
+// ---------- dicionários (FrequencyWords, em ordem de frequência) ----------
+const fold = s => s.normalize('NFD').replace(/[̀-ͯ']/g,'').toLowerCase();
+const dicts = {};
+function loadDict(l){
+  if(dicts[l]) return;
+  dicts[l] = { list:[], rank:new Map(), canon:new Map(), byFold:new Map() };
+  const s = document.createElement('script'); s.src = `data/${l}.js`;
+  s.onload = () => {
+    const d = dicts[l]; d.list = window.DICT[l].split('\n');
+    d.list.forEach((w, i) => { const lw = w.toLowerCase(); d.rank.set(lw, i); d.canon.set(lw, w); const f = fold(w); if(!d.byFold.has(f)) d.byFold.set(f, w); });
+    render();
+  };
+  document.head.append(s);
+}
+const learnedOf = l => (learnedOf[l] ??= store.get('learned.'+l, {}));
+const rejected = new Set(); // correções desfeitas nesta sessão não voltam
+const known = w => { const lw = w.toLowerCase(); return dicts[lang].rank.has(lw) || lw in learnedOf(lang) || rejected.has(lw); };
+function learn(w){ const lw = w.toLowerCase(); if(mode === 'pass' || lw.length < 2 || /\d/.test(lw)) return; const L = learnedOf(lang); L[lw] = (L[lw]||0) + 1; store.set('learned.'+lang, L); }
+function caseLike(src, w){
+  if(src.length > 1 && src === src.toUpperCase()) return w.toUpperCase();
+  return src[0] !== src[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w;
+}
+// palavras a uma edição de distância (troca, falta, sobra, inversão), comparando sem acento
+function edits1(f, abc){
+  const out = new Set();
+  for(let i = 0; i <= f.length; i++){
+    const a = f.slice(0, i), b = f.slice(i);
+    if(b) out.add(a + b.slice(1));
+    if(b.length > 1) out.add(a + b[1] + b[0] + b.slice(2));
+    for(const c of abc){ out.add(a + c + b); if(b) out.add(a + c + b.slice(1)); }
+  }
+  return out;
+}
+function correction(w){
+  const d = dicts[lang];
+  if(!d.list.length || w.length < 2 || /\d/.test(w)) return null;
+  const lw = w.toLowerCase();
+  if(known(w)){ const c = d.canon.get(lw); return c && c !== lw && w === lw ? c : null; } // "i" → "I"
+  const f = fold(w);
+  let best = d.byFold.get(f);                       // só faltou acento ou apóstrofo: voce → você, dont → don't
+  if(!best && w.length >= 3){
+    let br = Infinity;
+    for(const e of edits1(f, LANGS[lang].abc)){ const c = d.byFold.get(e); if(c){ const r = d.rank.get(c.toLowerCase()); if(r < br){ br = r; best = c; } } }
+  }
+  return best ? caseLike(w, best) : null;
+}
+function completions(w, n){
+  const f = fold(w), seen = new Set([w.toLowerCase()]), out = [];
+  const L = learnedOf(lang);
+  for(const x of Object.keys(L).sort((a,b) => L[b]-L[a])) if(out.length < n && fold(x).startsWith(f) && !seen.has(x)){ seen.add(x); out.push(x); }
+  for(const x of dicts[lang].list){ if(out.length >= n) break; if(x.length > w.length && fold(x).startsWith(f) && !seen.has(x.toLowerCase())){ seen.add(x.toLowerCase()); out.push(x); } }
+  return out.map(x => caseLike(w, x));
+}
+
+// ---------- estado ----------
+let langs = store.get('langs', [UI]), lang = store.get('lang', langs[0]);
+if(!langs.includes(lang)) lang = langs[0];
+let autocorrect = store.get('autocorrect', true);
+let text = '', shift = 1, lastShift = 0, page = 'abc', emoTab = store.get('recent', []).length ? 0 : 1;
+let fix = null, autoSpace = false;   // fix: última correção, pra ⌫ desfazer; autoSpace: espaço que veio de uma sugestão
+let mode = 'text', synced = '';     // mode: tipo do campo no Android; synced: o texto que o campo já tem (só mandamos a diferença)
+const acOn = () => autocorrect && !['pass','email','url'].includes(mode); // sem corretor em senha, e-mail e endereço
+loadDict(lang);
+
+function render(){
+  const r = $('rows'); r.replaceChildren();
+  if(page === 'emoji') return renderEmoji(), renderField(), suggest();
+  layout().forEach((row, i) => {
+    const d = document.createElement('div'); d.className = 'row' + (i===1 && page==='abc' && row.length===9 ? ' pad' : '');
+    row.forEach(k => {
+      const b = document.createElement('div'); b.className = 'k'; b.dataset.k = k;
+      if(k==='⇧'){ b.innerHTML = ICON.shift; b.classList.add('fn','w15'); if(shift===1) b.classList.add('on'); if(shift===2) b.classList.add('lock'); }
+      else if(k==='⌫'){ b.innerHTML = ICON.back; b.classList.add('fn','w15'); }
+      else if(k==='⏎'){ b.innerHTML = ICON.enter; b.classList.add('fn','w15'); }
+      else if(k==='☺'){ b.innerHTML = ICON.smile; b.classList.add('fn'); }
+      else if(k==='&123' || k==='abc'){ b.textContent = k; b.classList.add('fn','w15'); }
+      else if(k==='space'){ b.textContent = langs.length > 1 ? `‹  ${LANGS[lang].name}  ›` : LANGS[lang].name; b.classList.add('space'); }
+      else b.textContent = shift && page==='abc' ? k.toUpperCase() : k;
+      d.append(b);
+    });
+    r.append(d);
+  });
+  renderField(); suggest();
+}
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function renderField(){ sync(); $('field').innerHTML = text ? '<div>' + esc(text) + '<span class="caret"></span></div>' : '<div><span class="caret"></span><span class="ph">' + S.ph + '</span></div>'; }
+// teclado de verdade: manda pro campo só o que mudou (apagar N caracteres antes do cursor e escrever o resto)
+function sync(){
+  if(!IME || text === synced) return;
+  let i = 0; const n = Math.min(text.length, synced.length);
+  while(i < n && text[i] === synced[i]) i++;
+  if(i > 0 && /[\uD800-\uDBFF]/.test(synced[i-1])) i--; // não corta um emoji ao meio
+  Kb.edit(synced.length - i, text.slice(i)); synced = text;
+}
+// o Android chama: campo novo (com o texto que já tinha) ou texto mudado por fora (cursor movido, campo limpo)
+window.start = (t, m) => {
+  mode = m; langs = store.get('langs', [UI]); lang = langs.includes(store.get('lang', langs[0])) ? store.get('lang', langs[0]) : langs[0];
+  autocorrect = store.get('autocorrect', true); setAccent(store.get('accent', '#1ba1e2')); loadDict(lang);
+  text = synced = t; fix = null; autoSpace = false; page = m === 'num' ? 'sym' : 'abc'; shift = 0; autoShift(); render();
+};
+window.reset = t => {
+  if(text.endsWith(t) && (text.length === t.length || t.length >= 200)) return; // nada mudou de verdade
+  text = synced = t; fix = null; autoSpace = false; autoShift(); render();
+};
+const curWord = () => (text.match(/[\p{L}']+$/u) || [''])[0].replace(/^'+/, '');
+
+function suggest(){
+  const s = $('sug'); s.replaceChildren();
+  const add = (label, cls, fn) => { const sp = document.createElement('span'); sp.textContent = label; if(cls) sp.className = cls; sp.onpointerdown = e => { e.stopPropagation(); fn(); }; s.append(sp); };
+  if(fix && text.endsWith(fix.fixed + fix.sep)) return add(`${S.undo} → ${fix.orig}`, 'undo', undoFix);
+  const w = curWord(); if(!w || !dicts[lang].list.length || mode === 'pass') return; // senha: sem sugestões
+  const c = acOn() ? correction(w) : null;
+  const pick = x => { text = text.slice(0, text.length - w.length) + x + ' '; learn(x); fix = null; autoSpace = true; autoShift(); render(); };
+  add(w, !c && known(w) ? 'hot' : '', () => pick(w));      // a palavra como você digitou: tocar aceita e aprende
+  if(c) add(c, 'hot', () => pick(c));                       // o que o espaço vai colocar fica na cor de realce
+  completions(w, c ? 2 : 3).filter(x => x !== c).forEach(x => add(x, '', () => pick(x)));
+}
+function undoFix(){ text = text.slice(0, -(fix.fixed + fix.sep).length) + fix.orig; rejected.add(fix.orig.toLowerCase()); learn(fix.orig); fix = null; autoShift(); render(); }
+function autoShift(){ if(shift===2) return; if(mode !== 'text'){ shift = 0; return; } shift = (!text || /[.!?…]\s$/.test(text) || /\n$/.test(text)) ? 1 : 0; }
+
+const SEP = /^[\s.,!?;:…)"\-]$/;
+function insert(ch){
+  if(SEP.test(ch)){
+    if(autoSpace && /^[.,!?;:…]$/.test(ch) && text.endsWith(' ')){ text = text.slice(0, -1) + ch + ' '; autoSpace = false; fix = null; autoShift(); return render(); } // "palavra ." → "palavra. "
+    if(ch===' ' && /[\p{L}\d] $/u.test(text)){ fix = null; text = text.slice(0,-1) + '. '; autoSpace = false; autoShift(); return render(); } // dois espaços = ponto
+    const w = curWord(); fix = null;
+    if(w){
+      const c = acOn() ? correction(w) : null;
+      if(c && c !== w){ text = text.slice(0, -w.length) + c; fix = { orig:w, fixed:c, sep:ch }; }
+      if(known(c || w)) learn(c || w);
+    }
+    text += ch;
+    if(/\s/.test(ch)) autoShift();
+  } else {
+    if(shift && page==='abc') ch = ch.toUpperCase();
+    text += ch; fix = null;
+    if(shift===1 && /\p{L}/u.test(ch)) shift = 0;
+  }
+  autoSpace = false;
+  render();
+}
+function press(k){
+  if(k==='⇧'){ const now = Date.now(); shift = shift===2 ? 0 : (now - lastShift < 350 ? 2 : (shift ? 0 : 1)); lastShift = now; return render(); }
+  if(k==='&123'){ page = 'sym'; return render(); }
+  if(k==='abc'){ page = 'abc'; return render(); }
+  if(k==='☺'){ page = 'emoji'; return render(); }
+  if(k==='⌫'){
+    if(fix && text.endsWith(fix.fixed + fix.sep)) return undoFix();
+    const last = [...new Intl.Segmenter().segment(text)].at(-1); // apaga um caractere inteiro, inclusive emoji composto
+    if(last) text = text.slice(0, -last.segment.length);
+    fix = null; autoSpace = false; autoShift(); return render();
+  }
+  if(k==='⏎' && IME && Kb.enterIsAction()){ // campo de uma linha com ação (enviar, buscar): corrige a última palavra e faz a ação
+    const w = curWord(), c = w && acOn() ? correction(w) : null;
+    if(c && c !== w) text = text.slice(0, -w.length) + c;
+    fix = null; render(); return Kb.action();
+  }
+  insert(k==='space' ? ' ' : k==='⏎' ? '\n' : k);
+}
+function setLang(dir){
+  lang = langs[(langs.indexOf(lang) + dir + langs.length) % langs.length]; store.set('lang', lang); loadDict(lang);
+  const p = document.createElement('div'); p.className = 'langpop'; p.textContent = LANGS[lang].name; kb.append(p);
+  p.animate([{opacity:1},{opacity:1, offset:.6},{opacity:0}], {duration:900}).onfinish = () => p.remove();
+  render();
+}
+
+// ---------- emoji ----------
+const TAB_ICON = ['🕘','😀','👋','🐶','🍔','🌍','⚽','💡','🔣','🏁'];
+function renderEmoji(){
+  const r = $('rows'), recent = store.get('recent', []);
+  const grid = document.createElement('div'); grid.className = 'emo';
+  const list = emoTab === 0 ? recent : EMOJI[emoTab - 1].split(' ');
+  if(!list.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = S.emoji_empty; grid.append(e); }
+  list.forEach(em => { const s = document.createElement('span'); s.textContent = em; s.onclick = () => useEmoji(em); grid.append(s); });
+  const tabs = document.createElement('div'); tabs.className = 'tabs';
+  TAB_ICON.forEach((ic, i) => { const t = document.createElement('span'); t.textContent = ic; if(i===emoTab) t.className = 'sel'; t.onclick = () => { emoTab = i; render(); }; tabs.append(t); });
+  const row = document.createElement('div'); row.className = 'row';
+  const k = (key, html) => { const b = document.createElement('div'); b.className = 'k fn edge'; b.dataset.k = key; b.innerHTML = html; return b; };
+  row.append(k('abc', 'abc'), tabs, k('⌫', ICON.back));
+  r.append(grid, row);
+}
+function useEmoji(em){
+  const rec = [em, ...store.get('recent', []).filter(x => x !== em)].slice(0, 32); store.set('recent', rec);
+  text += em; fix = null; autoSpace = false; renderField();
+}
+
+// ---------- toque ----------
+// destaca e mostra a letra grande acima do dedo; segurar abre os acentos; segurar ⌫ apaga em sequência; deslizar no espaço troca o idioma
+let cur = null;
+const kb = $('kb');
+const at = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('.k');
+const isChar = k => k.length === 1 && !'⇧⌫⏎☺'.includes(k);
+function clearUI(){ kb.querySelectorAll('.pop,.alts').forEach(x => x.remove()); kb.querySelectorAll('.k.down').forEach(x => x.classList.remove('down')); }
+function popup(b){
+  const r = b.getBoundingClientRect(), kr = kb.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pop'; p.textContent = b.textContent;
+  Object.assign(p.style, { left:(r.left-kr.left-6)+'px', top:Math.max(0, r.top-kr.top-62)+'px', width:(r.width+12)+'px', height:'58px' });
+  kb.append(p);
+}
+function showAlts(b, k){
+  clearUI(); b.classList.add('down');
+  const list = [...ALTS[k.toLowerCase()]].map(c => shift && page==='abc' ? c.toUpperCase() : c);
+  const r = b.getBoundingClientRect(), kr = kb.getBoundingClientRect(), d = document.createElement('div');
+  d.className = 'alts'; list.forEach(c => { const s = document.createElement('span'); s.textContent = c; d.append(s); });
+  kb.append(d);
+  const w = list.length * 39 - 3;
+  d.style.left = Math.max(2, Math.min(kr.width - w - 2, r.left - kr.left)) + 'px'; d.style.top = Math.max(0, r.top - kr.top - 56) + 'px';
+  cur.alts = { el:d, list, sel:0 };
+  pickAlt(cur.x);
+}
+function pickAlt(x){ // o acento sob o dedo fica selecionado
+  const spans = [...cur.alts.el.children];
+  spans.forEach((s,i) => { const r = s.getBoundingClientRect(); if(x >= r.left - 2 && x <= r.right + 2) cur.alts.sel = i; });
+  spans.forEach((s,i) => s.classList.toggle('sel', i === cur.alts.sel));
+}
+function begin(b, e){
+  const k = b.dataset.k; cur = { b, k, x:e.clientX, x0:e.clientX };
+  b.classList.add('down');
+  if(isChar(k)) popup(b);
+  if(ALTS[k.toLowerCase()]) cur.hold = setTimeout(() => showAlts(b, k), 380);
+}
+kb.addEventListener('pointerdown', e => {
+  const b = at(e); if(!b) return;
+  e.preventDefault(); kb.setPointerCapture(e.pointerId);
+  if(IME) Kb.haptic();
+  begin(b, e);
+  if(cur.k==='⌫'){ press('⌫'); cur.done = true; cur.rep = setTimeout(function r(){ press('⌫'); if(cur) cur.rep = setTimeout(r, 60); }, 400); }
+});
+kb.addEventListener('pointermove', e => {
+  if(!cur) return;
+  cur.x = e.clientX;
+  if(cur.alts) return pickAlt(e.clientX);
+  if(cur.k==='space'){ if(langs.length > 1 && !cur.done && Math.abs(e.clientX - cur.x0) > 40){ cur.done = true; setLang(e.clientX > cur.x0 ? 1 : -1); } return; }
+  const b = at(e);
+  if(b && b !== cur.b && !cur.done){ clearTimeout(cur.hold); clearUI(); begin(b, e); }
+});
+function up(){
+  if(!cur) return;
+  clearTimeout(cur.hold); clearTimeout(cur.rep);
+  const c = cur; cur = null; clearUI();
+  if(c.alts){ const ch = c.alts.list[c.alts.sel]; text += ch; fix = null; autoSpace = false; if(shift===1) shift = 0; render(); }
+  else if(!c.done) press(c.k);
+}
+kb.addEventListener('pointerup', up);
+kb.addEventListener('pointercancel', () => { if(cur){ clearTimeout(cur.hold); clearTimeout(cur.rep); cur = null; clearUI(); } });
+
+// teclado físico também digita no preview
+document.addEventListener('keydown', e => {
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.key === 'Backspace') press('⌫'); else if(e.key === 'Enter') press('⏎'); else if(e.key === ' ') press('space');
+  else if(e.key.length === 1){ const s = shift; shift = 0; insert(e.key); if(s === 2) shift = 2; }
+  else return;
+  e.preventDefault();
+});
+
+// ---------- ajustes ----------
+function renderOpts(){
+  const ac = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  $('swatches').replaceChildren(...accents.map(c => { const i = document.createElement('i'); i.style.background = c; if(c===ac) i.className='sel'; i.onclick = () => setAccent(c); return i; }));
+  $('langs').replaceChildren(...Object.keys(LANGS).map(l => {
+    const b = document.createElement('button'); b.textContent = LANGS[l].name; if(langs.includes(l)) b.className = 'on';
+    b.onclick = () => {
+      if(langs.includes(l)){ if(langs.length === 1) return; langs = langs.filter(x => x !== l); if(lang === l){ lang = langs[0]; loadDict(lang); } }
+      else langs = Object.keys(LANGS).filter(x => x === l || langs.includes(x));
+      store.set('langs', langs); store.set('lang', lang); renderOpts(); render();
+    };
+    return b;
+  }));
+  $('ac').className = autocorrect ? 'on' : '';
+}
+$('ac').onclick = () => { autocorrect = !autocorrect; store.set('autocorrect', autocorrect); renderOpts(); render(); };
+setAccent(store.get('accent', (() => { try{ return localStorage.getItem('accent') || '#1ba1e2'; }catch{ return '#1ba1e2'; } })()));
+render();
+// tela de configuração do app: os dois passos pra ativar
+window.refreshSetup = () => {
+  if(!SETUP) return;
+  const st = KbSetup.state(), b1 = $('st1'), b2 = $('st2');
+  b1.textContent = S.st1; b1.className = st === 'off' ? 'todo' : 'done'; b1.onclick = () => KbSetup.enable();
+  b2.textContent = st === 'current' ? S.st_ok : S.st2; b2.className = st === 'enabled' ? 'todo' : st === 'current' ? 'done' : ''; b2.onclick = () => KbSetup.pick();
+};
+refreshSetup();
+</script>
+</body>
+</html>

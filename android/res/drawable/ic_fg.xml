@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- teclado fino, estilo Metro: contorno com três fileiras de teclas e a barra de espaço (área útil 18..90 de 108) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M30,38 L78,38 L78,70 L30,70 Z M34,42 L34,66 L74,66 L74,42 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,46h4v4h-4z M46,46h4v4h-4z M54,46h4v4h-4z M62,46h4v4h-4z M38,53h4v4h-4z M46,53h4v4h-4z M54,53h4v4h-4z M62,53h4v4h-4z M42,60h24v3h-24z" />
+</vector>

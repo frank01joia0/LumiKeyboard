@@ -1,0 +1,5 @@
+pt.js, en.js, es.js: word frequency lists from the FrequencyWords project by Hermit Dave
+(https://github.com/hermitdave/FrequencyWords), content under CC-BY-SA 4.0, derived from OpenSubtitles.
+Generated with build_dict.py (the 25,000 most common words per language; unaccented spellings
+that are under 5% as common as the accented form are dropped).
+emoji.js: generated with build_emoji.py from the Unicode 16.0 emoji-test.txt (Unicode License).

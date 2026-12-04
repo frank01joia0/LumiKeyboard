@@ -2,7 +2,7 @@
 
 A Windows Phone–style keyboard for Android, made to match [LumiLauncher](https://github.com/frank01joia0/LumiLauncher): thin Selawik type, your accent color, and a suggestion bar on top.
 
-> **Status: preview.** For now this is a browser prototype (`index.html`) that you can type on. The Android keyboard app (a native input method) comes next.
+> **Status: early version (0.1).** It works as a real Android keyboard, but it's new: expect rough edges.
 
 ▶ [Demo video](demo/lumikeyboard-demo-en.mp4)
 
@@ -24,9 +24,25 @@ A Windows Phone–style keyboard for Android, made to match [LumiLauncher](https
 - **Shortcuts**: double space types a period, a period after a suggestion drops the extra space, and holding backspace keeps deleting.
 - **20 Windows Phone accent colors**, the same ones LumiLauncher uses.
 
-## Try it
+## Install
+
+Download `LumiKeyboard.apk` from [Releases](../../releases) and install it (Android 8.0 or newer). Open **LumiKeyboard** and follow the two steps: turn it on, then switch to it. The same screen lets you try it and pick languages, accent color and autocorrect.
+
+It asks for no permissions besides vibration: nothing you type leaves your phone. The words it learns stay on the phone too.
+
+## Try it in the browser
 
 Open `index.html` in a browser. You can type by clicking the keys or with your physical keyboard. The controls under the phone change the accent color, the languages and autocorrect. The page follows your browser language (English or Portuguese); add `?ui=en` or `?ui=pt` to the address to pick one.
+
+## Build
+
+No Gradle: just the Android SDK tools (build-tools 34, platform 34) and a JDK.
+
+```bash
+android/build.sh
+```
+
+This produces `LumiKeyboard.apk`, signed with the Android debug key. The keyboard is `index.html` running in a WebView (`?ime=1`); `android/src/com/lumikeyboard/LumiIME.java` connects it to the text field, sending only what changed.
 
 ## Word lists and emoji
 

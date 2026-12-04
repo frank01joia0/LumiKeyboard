@@ -66,9 +66,23 @@
   .chips button { border:2px solid #444; background:none; color:var(--fg); font-family:var(--regular); font-size:14px; padding:6px 10px; cursor:pointer; }
   .chips button.on { background:var(--accent); border-color:var(--accent); }
   .note { color:var(--dim); font-size:13px; text-align:center; line-height:1.4; }
+  /* dentro do Android como teclado: só o teclado, de borda a borda */
+  body.ime { display:block; min-height:0; padding:0; background:#171717; overflow:hidden; }
+  body.ime .phone { width:100%; height:auto; border:0; border-radius:0; box-shadow:none; background:#171717; }
+  body.ime .conv, body.ime .opts, body.ime .setup { display:none; }
+  /* app de configuração: passos pra ativar em cima, o preview pra testar embaixo */
+  body.app { justify-content:flex-start; padding:20px 0 28px; background:#000; }
+  body.app .phone { width:100%; max-width:440px; height:620px; border:0; border-radius:0; box-shadow:none; }
+  .setup { display:none; width:100%; max-width:440px; box-sizing:border-box; padding:0 18px; }
+  body.app .setup { display:block; }
+  .setup h1 { font-family:var(--light); font-weight:300; font-size:44px; letter-spacing:-1px; margin:4px 0 12px; }
+  .setup button { display:block; width:100%; text-align:left; border:0; color:#fff; background:#222; font-family:var(--regular); font-size:17px; padding:14px; margin-bottom:6px; cursor:pointer; }
+  .setup button.todo { background:var(--accent); }
+  .setup button.done { color:var(--dim); }
 </style>
 </head>
 <body>
+<div class="setup"><h1>LumiKeyboard</h1><button id="st1"></button><button id="st2"></button></div>
 <div class="phone">
   <div class="conv">
     <div class="apptitle" data-s="app"></div>
@@ -97,12 +111,16 @@ const $ = id => document.getElementById(id);
 // idioma da página de demonstração (?ui=pt ou ?ui=en; sem isso, o do navegador)
 const UI = (new URLSearchParams(location.search).get('ui') || navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
 const S = {
-  pt: { app:'mensagens', who:'mãe', m1:'chegou bem?', m2:'cheguei sim', m3:'vem jantar domingo?', ac:'corretor automático', ph:'escreva uma mensagem', undo:'desfazer', emoji_empty:'os emojis que você usar aparecem aqui',
+  pt: { app:'mensagens', who:'mãe', m1:'chegou bem?', m2:'cheguei sim', m3:'vem jantar domingo?', ac:'corretor automático', ph:'escreva uma mensagem', undo:'desfazer', st1:'1. ativar o LumiKeyboard', st2:'2. usar como teclado', st_ok:'✓ pronto: o LumiKeyboard é o teclado atual', emoji_empty:'os emojis que você usar aparecem aqui',
         note:'segure uma letra pros acentos · deslize na barra de espaço pra trocar de idioma · ⌫ logo depois de uma correção desfaz · dois espaços viram ponto' },
-  en: { app:'messages', who:'mom', m1:'did you get home ok?', m2:'yes, just got in', m3:'dinner on sunday?', ac:'autocorrect', ph:'type a message', undo:'undo', emoji_empty:'emoji you use show up here',
+  en: { app:'messages', who:'mom', m1:'did you get home ok?', m2:'yes, just got in', m3:'dinner on sunday?', ac:'autocorrect', ph:'type a message', undo:'undo', st1:'1. turn on LumiKeyboard', st2:'2. switch to it', st_ok:'✓ done: LumiKeyboard is your keyboard', emoji_empty:'emoji you use show up here',
         note:'hold a letter for accents · swipe the space bar to switch languages · ⌫ right after a correction undoes it · double space types a period' },
 }[UI];
 document.documentElement.lang = UI;
+// ponte do Android: Kb = este é o teclado de verdade; KbSetup = tela de configuração do app
+const IME = !!window.Kb, SETUP = !!window.KbSetup;
+if(IME) document.body.classList.add('ime');
+if(SETUP) document.body.classList.add('app');
 document.querySelectorAll('[data-s]').forEach(e => e.textContent = S[e.dataset.s]);
 const accents = ["#a4c400","#60a917","#008a00","#00aba9","#1ba1e2","#0050ef","#6a00ff","#aa00ff","#f472d0","#d80073","#a20025","#e51400","#fa6800","#f0a30a","#e3c800","#825a2c","#6d8764","#647687","#76608a","#87794e"];
 const store = { get(k,d){ try{ const v=localStorage.getItem('kb.'+k); return v==null?d:JSON.parse(v); }catch{ return d; } },
@@ -144,7 +162,7 @@ function loadDict(l){
 const learnedOf = l => (learnedOf[l] ??= store.get('learned.'+l, {}));
 const rejected = new Set(); // correções desfeitas nesta sessão não voltam
 const known = w => { const lw = w.toLowerCase(); return dicts[lang].rank.has(lw) || lw in learnedOf(lang) || rejected.has(lw); };
-function learn(w){ const lw = w.toLowerCase(); if(lw.length < 2 || /\d/.test(lw)) return; const L = learnedOf(lang); L[lw] = (L[lw]||0) + 1; store.set('learned.'+lang, L); }
+function learn(w){ const lw = w.toLowerCase(); if(mode === 'pass' || lw.length < 2 || /\d/.test(lw)) return; const L = learnedOf(lang); L[lw] = (L[lw]||0) + 1; store.set('learned.'+lang, L); }
 function caseLike(src, w){
   if(src.length > 1 && src === src.toUpperCase()) return w.toUpperCase();
   return src[0] !== src[0].toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w;
@@ -187,6 +205,8 @@ if(!langs.includes(lang)) lang = langs[0];
 let autocorrect = store.get('autocorrect', true);
 let text = '', shift = 1, lastShift = 0, page = 'abc', emoTab = store.get('recent', []).length ? 0 : 1;
 let fix = null, autoSpace = false;   // fix: última correção, pra ⌫ desfazer; autoSpace: espaço que veio de uma sugestão
+let mode = 'text', synced = '';     // mode: tipo do campo no Android; synced: o texto que o campo já tem (só mandamos a diferença)
+const acOn = () => autocorrect && !['pass','email','url'].includes(mode); // sem corretor em senha, e-mail e endereço
 loadDict(lang);
 
 function render(){
@@ -210,22 +230,40 @@ function render(){
   renderField(); suggest();
 }
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function renderField(){ $('field').innerHTML = text ? '<div>' + esc(text) + '<span class="caret"></span></div>' : '<div><span class="caret"></span><span class="ph">' + S.ph + '</span></div>'; }
+function renderField(){ sync(); $('field').innerHTML = text ? '<div>' + esc(text) + '<span class="caret"></span></div>' : '<div><span class="caret"></span><span class="ph">' + S.ph + '</span></div>'; }
+// teclado de verdade: manda pro campo só o que mudou (apagar N caracteres antes do cursor e escrever o resto)
+function sync(){
+  if(!IME || text === synced) return;
+  let i = 0; const n = Math.min(text.length, synced.length);
+  while(i < n && text[i] === synced[i]) i++;
+  if(i > 0 && /[\uD800-\uDBFF]/.test(synced[i-1])) i--; // não corta um emoji ao meio
+  Kb.edit(synced.length - i, text.slice(i)); synced = text;
+}
+// o Android chama: campo novo (com o texto que já tinha) ou texto mudado por fora (cursor movido, campo limpo)
+window.start = (t, m) => {
+  mode = m; langs = store.get('langs', [UI]); lang = langs.includes(store.get('lang', langs[0])) ? store.get('lang', langs[0]) : langs[0];
+  autocorrect = store.get('autocorrect', true); setAccent(store.get('accent', '#1ba1e2')); loadDict(lang);
+  text = synced = t; fix = null; autoSpace = false; page = m === 'num' ? 'sym' : 'abc'; shift = 0; autoShift(); render();
+};
+window.reset = t => {
+  if(text.endsWith(t) && (text.length === t.length || t.length >= 200)) return; // nada mudou de verdade
+  text = synced = t; fix = null; autoSpace = false; autoShift(); render();
+};
 const curWord = () => (text.match(/[\p{L}']+$/u) || [''])[0].replace(/^'+/, '');
 
 function suggest(){
   const s = $('sug'); s.replaceChildren();
   const add = (label, cls, fn) => { const sp = document.createElement('span'); sp.textContent = label; if(cls) sp.className = cls; sp.onpointerdown = e => { e.stopPropagation(); fn(); }; s.append(sp); };
   if(fix && text.endsWith(fix.fixed + fix.sep)) return add(`${S.undo} → ${fix.orig}`, 'undo', undoFix);
-  const w = curWord(); if(!w || !dicts[lang].list.length) return;
-  const c = autocorrect ? correction(w) : null;
+  const w = curWord(); if(!w || !dicts[lang].list.length || mode === 'pass') return; // senha: sem sugestões
+  const c = acOn() ? correction(w) : null;
   const pick = x => { text = text.slice(0, text.length - w.length) + x + ' '; learn(x); fix = null; autoSpace = true; autoShift(); render(); };
   add(w, !c && known(w) ? 'hot' : '', () => pick(w));      // a palavra como você digitou: tocar aceita e aprende
   if(c) add(c, 'hot', () => pick(c));                       // o que o espaço vai colocar fica na cor de realce
   completions(w, c ? 2 : 3).filter(x => x !== c).forEach(x => add(x, '', () => pick(x)));
 }
 function undoFix(){ text = text.slice(0, -(fix.fixed + fix.sep).length) + fix.orig; rejected.add(fix.orig.toLowerCase()); learn(fix.orig); fix = null; autoShift(); render(); }
-function autoShift(){ if(shift===2) return; shift = (!text || /[.!?…]\s$/.test(text) || /\n$/.test(text)) ? 1 : 0; }
+function autoShift(){ if(shift===2) return; if(mode !== 'text'){ shift = 0; return; } shift = (!text || /[.!?…]\s$/.test(text) || /\n$/.test(text)) ? 1 : 0; }
 
 const SEP = /^[\s.,!?;:…)"\-]$/;
 function insert(ch){
@@ -234,7 +272,7 @@ function insert(ch){
     if(ch===' ' && /[\p{L}\d] $/u.test(text)){ fix = null; text = text.slice(0,-1) + '. '; autoSpace = false; autoShift(); return render(); } // dois espaços = ponto
     const w = curWord(); fix = null;
     if(w){
-      const c = autocorrect ? correction(w) : null;
+      const c = acOn() ? correction(w) : null;
       if(c && c !== w){ text = text.slice(0, -w.length) + c; fix = { orig:w, fixed:c, sep:ch }; }
       if(known(c || w)) learn(c || w);
     }
@@ -258,6 +296,11 @@ function press(k){
     const last = [...new Intl.Segmenter().segment(text)].at(-1); // apaga um caractere inteiro, inclusive emoji composto
     if(last) text = text.slice(0, -last.segment.length);
     fix = null; autoSpace = false; autoShift(); return render();
+  }
+  if(k==='⏎' && IME && Kb.enterIsAction()){ // campo de uma linha com ação (enviar, buscar): corrige a última palavra e faz a ação
+    const w = curWord(), c = w && acOn() ? correction(w) : null;
+    if(c && c !== w) text = text.slice(0, -w.length) + c;
+    fix = null; render(); return Kb.action();
   }
   insert(k==='space' ? ' ' : k==='⏎' ? '\n' : k);
 }
@@ -298,7 +341,7 @@ function clearUI(){ kb.querySelectorAll('.pop,.alts').forEach(x => x.remove()); 
 function popup(b){
   const r = b.getBoundingClientRect(), kr = kb.getBoundingClientRect(), p = document.createElement('div');
   p.className = 'pop'; p.textContent = b.textContent;
-  Object.assign(p.style, { left:(r.left-kr.left-6)+'px', top:(r.top-kr.top-62)+'px', width:(r.width+12)+'px', height:'58px' });
+  Object.assign(p.style, { left:(r.left-kr.left-6)+'px', top:Math.max(0, r.top-kr.top-62)+'px', width:(r.width+12)+'px', height:'58px' });
   kb.append(p);
 }
 function showAlts(b, k){
@@ -308,7 +351,7 @@ function showAlts(b, k){
   d.className = 'alts'; list.forEach(c => { const s = document.createElement('span'); s.textContent = c; d.append(s); });
   kb.append(d);
   const w = list.length * 39 - 3;
-  d.style.left = Math.max(2, Math.min(kr.width - w - 2, r.left - kr.left)) + 'px'; d.style.top = (r.top - kr.top - 56) + 'px';
+  d.style.left = Math.max(2, Math.min(kr.width - w - 2, r.left - kr.left)) + 'px'; d.style.top = Math.max(0, r.top - kr.top - 56) + 'px';
   cur.alts = { el:d, list, sel:0 };
   pickAlt(cur.x);
 }
@@ -326,6 +369,7 @@ function begin(b, e){
 kb.addEventListener('pointerdown', e => {
   const b = at(e); if(!b) return;
   e.preventDefault(); kb.setPointerCapture(e.pointerId);
+  if(IME) Kb.haptic();
   begin(b, e);
   if(cur.k==='⌫'){ press('⌫'); cur.done = true; cur.rep = setTimeout(function r(){ press('⌫'); if(cur) cur.rep = setTimeout(r, 60); }, 400); }
 });
@@ -374,6 +418,14 @@ function renderOpts(){
 $('ac').onclick = () => { autocorrect = !autocorrect; store.set('autocorrect', autocorrect); renderOpts(); render(); };
 setAccent(store.get('accent', (() => { try{ return localStorage.getItem('accent') || '#1ba1e2'; }catch{ return '#1ba1e2'; } })()));
 render();
+// tela de configuração do app: os dois passos pra ativar
+window.refreshSetup = () => {
+  if(!SETUP) return;
+  const st = KbSetup.state(), b1 = $('st1'), b2 = $('st2');
+  b1.textContent = S.st1; b1.className = st === 'off' ? 'todo' : 'done'; b1.onclick = () => KbSetup.enable();
+  b2.textContent = st === 'current' ? S.st_ok : S.st2; b2.className = st === 'enabled' ? 'todo' : st === 'current' ? 'done' : ''; b2.onclick = () => KbSetup.pick();
+};
+refreshSetup();
 </script>
 </body>
 </html>
