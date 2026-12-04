@@ -4,6 +4,8 @@ A Windows Phone–style keyboard for Android, made to match [LumiLauncher](https
 
 > **Status: preview.** For now this is a browser prototype (`index.html`) that you can type on. The Android keyboard app (a native input method) comes next.
 
+▶ [Demo video](demo/lumikeyboard-demo-en.mp4) · [em português](demo/lumikeyboard-demo-pt.mp4)
+
 <p>
   <img src="screenshot.png" width="300" alt="Keyboard with suggestions">
   <img src="screenshot-emoji.png" width="300" alt="Emoji page">
@@ -24,7 +26,15 @@ A Windows Phone–style keyboard for Android, made to match [LumiLauncher](https
 
 ## Try it
 
-Open `index.html` in a browser. You can type by clicking the keys or with your physical keyboard. The controls under the phone change the accent color, the languages and autocorrect.
+Open `index.html` in a browser. You can type by clicking the keys or with your physical keyboard. The controls under the phone change the accent color, the languages and autocorrect. The page follows your browser language (English or Portuguese); add `?ui=en` or `?ui=pt` to the address to pick one.
+
+## Demo videos
+
+They're recorded from the preview by `demo/record.mjs` (needs Chromium, ffmpeg and Node 22+):
+
+```bash
+node demo/record.mjs demo/lumikeyboard-demo-en.mp4 en
+```
 
 ## Word lists and emoji
 

@@ -71,12 +71,12 @@
 <body>
 <div class="phone">
   <div class="conv">
-    <div class="apptitle">mensagens</div>
-    <div class="name">mãe</div>
+    <div class="apptitle" data-s="app"></div>
+    <div class="name" data-s="who"></div>
     <div class="msgs">
-      <div class="b">chegou bem?</div>
-      <div class="b me">cheguei sim</div>
-      <div class="b">vem jantar domingo?</div>
+      <div class="b" data-s="m1"></div>
+      <div class="b me" data-s="m2"></div>
+      <div class="b" data-s="m3"></div>
     </div>
     <div class="field" id="field"></div>
   </div>
@@ -88,12 +88,22 @@
 <div class="opts">
   <div class="swatches" id="swatches"></div>
   <div class="chips" id="langs"></div>
-  <div class="chips"><button id="ac">corretor automático</button></div>
-  <div class="note">segure uma letra pros acentos · deslize na barra de espaço pra trocar de idioma · ⌫ logo depois de uma correção desfaz · dois espaços viram ponto</div>
+  <div class="chips"><button id="ac" data-s="ac"></button></div>
+  <div class="note" data-s="note"></div>
 </div>
 <script src="data/emoji.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+// idioma da página de demonstração (?ui=pt ou ?ui=en; sem isso, o do navegador)
+const UI = (new URLSearchParams(location.search).get('ui') || navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+const S = {
+  pt: { app:'mensagens', who:'mãe', m1:'chegou bem?', m2:'cheguei sim', m3:'vem jantar domingo?', ac:'corretor automático', ph:'escreva uma mensagem', undo:'desfazer', emoji_empty:'os emojis que você usar aparecem aqui',
+        note:'segure uma letra pros acentos · deslize na barra de espaço pra trocar de idioma · ⌫ logo depois de uma correção desfaz · dois espaços viram ponto' },
+  en: { app:'messages', who:'mom', m1:'did you get home ok?', m2:'yes, just got in', m3:'dinner on sunday?', ac:'autocorrect', ph:'type a message', undo:'undo', emoji_empty:'emoji you use show up here',
+        note:'hold a letter for accents · swipe the space bar to switch languages · ⌫ right after a correction undoes it · double space types a period' },
+}[UI];
+document.documentElement.lang = UI;
+document.querySelectorAll('[data-s]').forEach(e => e.textContent = S[e.dataset.s]);
 const accents = ["#a4c400","#60a917","#008a00","#00aba9","#1ba1e2","#0050ef","#6a00ff","#aa00ff","#f472d0","#d80073","#a20025","#e51400","#fa6800","#f0a30a","#e3c800","#825a2c","#6d8764","#647687","#76608a","#87794e"];
 const store = { get(k,d){ try{ const v=localStorage.getItem('kb.'+k); return v==null?d:JSON.parse(v); }catch{ return d; } },
                 set(k,v){ try{ localStorage.setItem('kb.'+k, JSON.stringify(v)); }catch{} } };
@@ -172,7 +182,7 @@ function completions(w, n){
 }
 
 // ---------- estado ----------
-let langs = store.get('langs', ['pt']), lang = store.get('lang', langs[0]);
+let langs = store.get('langs', [UI]), lang = store.get('lang', langs[0]);
 if(!langs.includes(lang)) lang = langs[0];
 let autocorrect = store.get('autocorrect', true);
 let text = '', shift = 1, lastShift = 0, page = 'abc', emoTab = store.get('recent', []).length ? 0 : 1;
@@ -200,13 +210,13 @@ function render(){
   renderField(); suggest();
 }
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function renderField(){ $('field').innerHTML = text ? '<div>' + esc(text) + '<span class="caret"></span></div>' : '<div><span class="caret"></span><span class="ph">escreva uma mensagem</span></div>'; }
+function renderField(){ $('field').innerHTML = text ? '<div>' + esc(text) + '<span class="caret"></span></div>' : '<div><span class="caret"></span><span class="ph">' + S.ph + '</span></div>'; }
 const curWord = () => (text.match(/[\p{L}']+$/u) || [''])[0].replace(/^'+/, '');
 
 function suggest(){
   const s = $('sug'); s.replaceChildren();
   const add = (label, cls, fn) => { const sp = document.createElement('span'); sp.textContent = label; if(cls) sp.className = cls; sp.onpointerdown = e => { e.stopPropagation(); fn(); }; s.append(sp); };
-  if(fix && text.endsWith(fix.fixed + fix.sep)) return add(`desfazer → ${fix.orig}`, 'undo', undoFix);
+  if(fix && text.endsWith(fix.fixed + fix.sep)) return add(`${S.undo} → ${fix.orig}`, 'undo', undoFix);
   const w = curWord(); if(!w || !dicts[lang].list.length) return;
   const c = autocorrect ? correction(w) : null;
   const pick = x => { text = text.slice(0, text.length - w.length) + x + ' '; learn(x); fix = null; autoSpace = true; autoShift(); render(); };
@@ -264,7 +274,7 @@ function renderEmoji(){
   const r = $('rows'), recent = store.get('recent', []);
   const grid = document.createElement('div'); grid.className = 'emo';
   const list = emoTab === 0 ? recent : EMOJI[emoTab - 1].split(' ');
-  if(!list.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'os emojis que você usar aparecem aqui'; grid.append(e); }
+  if(!list.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = S.emoji_empty; grid.append(e); }
   list.forEach(em => { const s = document.createElement('span'); s.textContent = em; s.onclick = () => useEmoji(em); grid.append(s); });
   const tabs = document.createElement('div'); tabs.className = 'tabs';
   TAB_ICON.forEach((ic, i) => { const t = document.createElement('span'); t.textContent = ic; if(i===emoTab) t.className = 'sel'; t.onclick = () => { emoTab = i; render(); }; tabs.append(t); });
